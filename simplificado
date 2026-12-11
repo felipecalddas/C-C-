@@ -1,0 +1,667 @@
+// ============================================================
+// Bibliotecas padrão do C:
+// stdio.h  -> entrada e saída (printf, scanf, fopen, fread...)
+// string.h -> funções de texto (não é usada diretamente neste código)
+// ============================================================
+#include <stdio.h>
+#include <string.h>
+
+// Protótipo: avisa o compilador que existe uma função chamada "procura"
+// que recebe um int e devolve um int. Permite usá-la antes de ser definida.
+int procura(int cod);
+
+// typedef struct cria um "molde" de ficha chamado "nucleo".
+// Uma struct agrupa vários campos (variáveis) sob um mesmo nome.
+typedef struct{
+    int cod;              // código da solicitação (0 = ficha removida)
+    char nome[100];       // nome da pessoa solicitante (texto de até 99 letras + '\0')
+    int mat;              // matrícula ou identificador (0 se não tiver)
+    int idade;            // idade (o enunciado fala em faixa etária)
+    int tipoN;            // tipo de necessidade: número de 1 a 6
+    char recurso[100];    // recurso ou adaptação solicitada (texto)
+    char curso[100];      // setor ou curso relacionado (texto)
+    char dataAbertda[11]; // data de abertura "DD/MM/AAAA" (10 caracteres + '\0')
+                          // ATENÇÃO: o nome tem erro de digitação ("Abertda"), mas
+                          // precisa ser mantido igual em todo o código.
+    int prioridade;       // prioridade: 1 baixa, 2 média, 3 alta
+    int categoria;        // categoria de atendimento: número de 1 a 6
+                          // (ATENÇÃO: só guarda UMA categoria, mas o enunciado pede várias)
+    int status;           // status: 1 a 5
+    char obs[200];        // observação sobre o andamento (texto)
+
+} nucleo;                 // nome do novo tipo criado
+
+// Ponteiro para o arquivo. "FILE" é o tipo que representa um arquivo aberto.
+// É GLOBAL: fica fora de qualquer função, então todas as funções a enxergam.
+FILE *pnucleo;
+
+// Variáveis globais de ficha:
+// nucleoAux  -> "mesinha": onde os dados são lidos do arquivo ou preparados para gravar
+// nucleoNulo -> ficha "vazia": usada para apagar. Global, então começa zerada (cod = 0).
+nucleo nucleoAux, nucleoNulo;
+
+// Desenha uma linha de 40 sinais de igual.
+void linha(void){
+    int i;                      // contador do laço
+
+    for (i=1; i<=40; i++) {     // repete de 1 a 40
+        printf("=");            // imprime um "=" sem pular linha
+    }
+}
+
+// Desenha o cabeçalho do programa (linha, título, linha).
+void cabec(void) {
+    linha();                                  // desenha a primeira linha
+    printf(" Nucleo de Acessibilidade ");     // imprime o título
+    linha();                                  // desenha a linha de baixo
+}
+
+// Abre o arquivo "nucleo.txt" para ler e gravar.
+void abre_arquivo(void) {
+   pnucleo = fopen("nucleo.txt", "r+b");  // tenta abrir existente: r = leitura, + = também escrita, b = binário
+    if (pnucleo == NULL) {                // se não existir, fopen devolve NULL
+        pnucleo = fopen("nucleo.txt", "w+b"); // cria um novo arquivo vazio (w = cria/apaga e escreve)
+    }
+
+}
+
+//========================== Função de Guilherme =====================
+// Cadastra novas solicitações e grava cada uma no final do arquivo.
+void inserir(void) {
+
+    int rep, rep2;             // rep: resposta "cadastrar outra?". rep2 não é usada (sobrou)
+
+    do {                       // repete o cadastro enquanto o usuário quiser
+        printf("\nDigite o codigo da solicitacao: ");   // pede o código
+        scanf("%d", &nucleoAux.cod);     // lê um inteiro e guarda em cod (& = endereço da variável)
+        getchar();                       // consome o Enter que ficou no teclado após o scanf
+
+        printf("Digite o nome da pessoa solicitante: ");
+        fgets(nucleoAux.nome, 100, stdin);  // lê uma linha inteira (com espaços) para nome
+                                            // ATENÇÃO: o fgets guarda o '\n' do Enter no final do texto
+                                            // (causa do "texto pulando linha")
+
+        printf("Digite sua matricula ou identificador institucional (0 caso nao tenha): ");
+        scanf("%d", &nucleoAux.mat);     // lê a matrícula
+        getchar();                       // limpa o Enter
+
+        printf("Digite sua idade: ");
+        scanf("%d", &nucleoAux.idade);   // lê a idade
+        getchar();                       // limpa o Enter
+
+        do {                             // repete até o tipo de necessidade ser válido (1 a 6)
+            printf("\nTipo de necessidade de acessibilidade:\n");  // título do menu
+            printf("1 - Mobilidade\n");
+            printf("2 - Visual\n");
+            printf("3 - Auditiva\n");
+            printf("4 - Intelectual/Aprendizagem\n");
+            printf("5 - Comunicacao\n");
+            printf("6 - Outra\n\n");
+
+            printf("Escolha uma opcao: ");
+            scanf("%d", &nucleoAux.tipoN);   // lê a opção escolhida
+            getchar();                       // limpa o Enter
+
+            if(nucleoAux.tipoN <=0 || nucleoAux.tipoN >=7) {  // se fora de 1 a 6 (|| = OU)
+                printf("Opção invalida, Tente novamente!\n\n");  // avisa o erro
+            }
+
+        } while (nucleoAux.tipoN < 1 || nucleoAux.tipoN > 6);  // repete enquanto estiver fora da faixa
+
+        printf("\nRecurso ou adaptacao solicitada: ");
+        fgets(nucleoAux.recurso, 100, stdin);   // lê o texto do recurso
+
+        printf("Setor/curso relacionado: ");
+        fgets(nucleoAux.curso, 100, stdin);     // lê o setor/curso
+
+        printf("Data de abertura (DD/MM/AAAA): ");
+        fgets(nucleoAux.dataAbertda, 11, stdin);  // lê a data (no máximo 10 caracteres + '\0')
+                                                  // ATENÇÃO: o '\n' também entra aqui e a data pode ficar cortada
+
+        do {                                 // repete até a prioridade ser válida (1 a 3)
+            printf("\nPrioridade:\n");
+            printf("1 - Baixa\n");
+            printf("2 - Media\n");
+            printf("3 - Alta\n");
+
+            printf("Escolha a prioridade: ");
+            scanf("%d", &nucleoAux.prioridade);   // lê a prioridade
+                                                  // ATENÇÃO: não tem getchar() aqui
+
+            if(nucleoAux.prioridade <=0 || nucleoAux.prioridade >=7) {  // fora da faixa (o >=7 deveria ser >3)
+                printf("Opção invalida, Tente novamente\n\n!");        // ATENÇÃO: "!" ficou no lugar errado
+            }
+
+        } while (nucleoAux.prioridade < 1 || nucleoAux.prioridade > 3);  // repete enquanto inválida
+
+        do {                                  // repete até a categoria ser válida (1 a 6)
+            printf("\n\nCategoria de atendimento\n");
+            printf("1 - Tecnologia assistiva\n");
+            printf("2 - Acessibilidade Física\n");
+            printf("3 - Material Acessível\n");
+            printf("4 - Comunicação Acessível\n");
+            printf("5 - Adaptação Pedagógica\n");
+            printf("6 - Atendimento Especializado\n\n");
+            printf("Escolha a Categotia:");          // ATENÇÃO: erro de digitação na mensagem
+            scanf("%d", &nucleoAux.categoria);       // lê a categoria (só uma)
+
+            if(nucleoAux.categoria <=0 || nucleoAux.categoria >=7) {  // fora de 1 a 6
+                printf("Opção invalida, Tente novamente!\n\n");
+            }
+
+        } while(nucleoAux.categoria < 1 || nucleoAux.categoria > 6);
+
+        do {                                  // repete até o status ser válido (1 a 5)
+            printf("\n\nStatus 1 a 5");       // ATENÇÃO: falta o \n no final
+            printf("1 - Recebida\n");
+            printf("2 - Em análise\n");
+            printf("3 - Em atedimento\n");    // ATENÇÃO: erro de digitação ("atedimento")
+            printf("4 - Concluído\n");
+            printf("5 - Indeferida\n\n");
+            printf("Escolha o Status: ");
+            scanf("%d", &nucleoAux.status);   // lê o status
+            getchar();                        // limpa o Enter
+
+            if(nucleoAux.status <= 0 || nucleoAux.status >= 7) {  // fora da faixa
+                printf("Opção invalida, Tente Novamente!\n\n");
+            }
+        }while (nucleoAux.status < 1 || nucleoAux.status > 5);    // repete enquanto inválido
+
+        printf("Observação do andamento: ");
+        fgets(nucleoAux.obs, 200, stdin);     // lê a observação (até 199 caracteres)
+
+        fseek(pnucleo, 0, SEEK_END);          // move a posição de leitura/escrita para o FINAL do arquivo
+        fwrite(&nucleoAux, sizeof(nucleo), 1, pnucleo);  // grava a ficha inteira (1 registro) no final
+                                                          // (ATENÇÃO: não confere se o código já existe)
+
+        printf("\nSolicitacao cadastrada com sucesso!\n");
+        printf("\nDeseja cadastrar outra solicitacao? (1-sim/0-nao): ");
+        scanf("%d", &rep);                    // lê a resposta
+
+    } while (rep == 1);                       // se respondeu 1, repete o cadastro
+
+}
+//========================================================================
+
+//========================== função de whaine ============================
+
+// Carrega na "mesinha" (nucleoAux) a ficha que está na posição "pos" do arquivo.
+// Posição 0 = primeira ficha, 1 = segunda, e assim por diante.
+void mostre(int pos) {
+
+    fseek(pnucleo, pos*sizeof(nucleo), SEEK_SET);   // vai até a ficha número "pos"
+                                                    // (pos * tamanho de uma ficha = quantos bytes pular)
+    fread(&nucleoAux, sizeof(nucleo), 1, pnucleo);  // lê 1 ficha e coloca em nucleoAux
+}
+
+// Remove uma solicitação: apaga o código (cod = 0) da ficha encontrada.
+void remover(void) {
+    int matrem, conf, resp, posicao;     // matrem: código digitado; conf: confirmação; resp: repetir?; posicao: onde está
+
+    nucleoNulo.cod = 0;                  // prepara a ficha "vazia" com cod 0 (sinal de removida)
+
+    do{
+        cabec();                         // mostra o cabeçalho
+        printf("\n\nRemover Cliente\n\n\n");   // ATENÇÃO: a mensagem diz "Cliente" e não "solicitação"
+        printf("Digite o Código do cliente ");
+        scanf("%d", &matrem);            // lê o código a remover
+        posicao = procura(matrem);       // procura a ficha: devolve a posição ou -1 se não achar
+
+        if (posicao == -1)               // -1 significa "não encontrado"
+        printf("\nCliente não encontrado!!");
+
+        else {                           // achou a ficha
+            mostre(posicao);             // carrega a ficha na mesinha para mostrar (não é usado na tela aqui)
+            printf("\n\nDeseja remover o Cliente(1-sim/0-nao)? ");
+            scanf("%d", &conf);          // lê a confirmação
+
+            if (conf == 1){              // se confirmou
+                fseek(pnucleo,posicao*sizeof(nucleo),SEEK_SET);  // volta para a posição da ficha
+                fwrite ( &nucleoNulo,sizeof(nucleo), 1, pnucleo); // sobrescreve com a ficha vazia (cod = 0)
+                printf("\n\nCliente removido com sucesso!");
+            }
+                else                     // se não confirmou
+                printf("\nRemocão cancelada!");
+        }
+
+        printf("\n\n\nDeseja remover outro(1-sim/0-nao)? ");
+        scanf("%d", &resp);              // lê se quer remover outro
+
+    } while (resp ==1);                  // repete se respondeu 1
+}
+
+// Procura uma ficha pelo código e devolve a POSIÇÃO dela (0, 1, 2...) ou -1 se não achar.
+int procura(int cod) {
+
+    int proc = 0;                        // contador de posição, começa em 0
+
+    rewind(pnucleo);                     // volta para o início do arquivo
+    fread(&nucleoAux, sizeof(nucleo), 1, pnucleo);   // lê a primeira ficha
+
+    while (feof(pnucleo) == 0) {         // enquanto NÃO chegou ao fim do arquivo (feof = "fim de arquivo?")
+
+        if (nucleoAux.cod != 0 && nucleoAux.cod == cod) {  // ficha válida E com o código procurado?
+            return proc;                 // achou: devolve a posição e encerra a função
+        } else {
+            fread(&nucleoAux, sizeof(nucleo), 1,pnucleo);  // lê a próxima ficha
+            proc++;                      // avança o contador de posição
+        }
+    }
+    return -1;                           // percorreu tudo e não achou
+}
+
+// Altera os dados de uma solicitação já cadastrada.
+void alterar(void) {
+    int codalt, conf, rep, posicao;      // codalt: código; conf: confirmação; rep: repetir?; posicao: onde está
+
+    do {
+        cabec();                         // mostra o cabeçalho
+
+        printf("\n\nAlterar dados da solicitacao\n\n");
+        printf("Digite o Código da solicitacao que deseja alterar: ");
+        scanf("%d", codalt);             // ATENÇÃO: falta o & (deveria ser &codalt). Pode travar o programa.
+
+        posicao = procura(codalt);       // procura a ficha pelo código
+
+        if (posicao == -1) {             // não achou
+            printf("\nSolicitacão nao encontrada!\n");
+        } else {                         // achou
+            mostre(posicao);             // carrega a ficha atual na mesinha
+
+            printf("\n\nDeseja alterar os dados desta solicitacão? (1-sim/0-nao): ");
+            scanf("%d", &conf);          // lê a confirmação
+
+            if (conf == 1) {             // confirmou a alteração
+
+                printf("\nDigite os novos dados da solicitacão\n\n");
+
+                printf("Digite o codigo da solicitacao: ");
+                scanf("%d", &nucleoAux.cod);  // lê o novo código (sobrescreve o valor da mesinha)
+                getchar();                    // limpa o Enter
+
+                printf("Digite o nome da pessoa solicitante: ");
+                fgets(nucleoAux.nome, 100, stdin);   // lê o novo nome
+
+                printf("Digite sua matricula ou identificador institucional (0 caso nao tenha): ");
+                scanf("%d", &nucleoAux.mat);         // lê a nova matrícula
+                getchar();                           // limpa o Enter
+
+                printf("Digite sua idade: ");
+                scanf("%d", &nucleoAux.idade);       // lê a nova idade
+                getchar();                           // limpa o Enter
+
+                do {                                 // repete até o tipo ser válido
+                    printf("\nTipo de necessidade de acessibilidade:\n");
+                    printf("1 - Mobilidade\n");
+                    printf("2 - Visual\n");
+                    printf("3 - Auditiva\n");
+                    printf("4 - Intelectual/Aprendizagem\n");
+                    printf("5 - Comunicacao\n");
+                    printf("6 - Outra\n\n");
+
+                    printf("Escolha uma opcão: ");
+                    scanf("%d", &nucleoAux.tipoN);   // lê o tipo
+
+                    if (nucleoAux.tipoN < 1 || nucleoAux.tipoN > 6) {  // fora da faixa
+                        printf("Opcão invalida, tente novamente!\n\n");
+                    }
+
+                } while (nucleoAux.tipoN < 1 || nucleoAux.tipoN > 6);
+                getchar();                           // limpa o Enter
+
+                printf("\nRecurso ou adaptacão solicitada: ");
+                fgets(nucleoAux.recurso, 100, stdin);  // lê o recurso
+
+                printf("Setor/curso relacionado: ");
+                fgets(nucleoAux.curso, 100, stdin);    // lê o setor/curso
+
+                printf("Data de abertura (DD/MM/AAAA): ");
+                fgets(nucleoAux.dataAbertda, 11, stdin);  // lê a data
+
+                do {                                 // repete até a prioridade ser válida
+                    printf("\nPrioridade:\n");
+                    printf("1 - Baixa\n");
+                    printf("2 - Media\n");
+                    printf("3 - Alta\n");
+
+                    printf("Escolha a prioridade: ");
+                    scanf("%d", &nucleoAux.prioridade);   // lê a prioridade
+
+                    if (nucleoAux.prioridade < 1 || nucleoAux.prioridade > 3) {
+                        printf("Opcão invalida, tente novamente!\n\n");
+                    }
+
+                } while (nucleoAux.prioridade < 1 || nucleoAux.prioridade > 3);
+
+                do {                                 // repete até a categoria ser válida
+                    printf("\nCategoria de atendimento:\n");
+                    printf("1 - Tecnologia assistiva\n");
+                    printf("2 - Acessibilidade Fisica\n");
+                    printf("3 - Material Acessivel\n");
+                    printf("4 - Comunicacao Acessivel\n");
+                    printf("5 - Adaptacao Pedagogica\n");
+                    printf("6 - Atendimento Especializado\n\n");
+
+                    printf("Escolha a categoria: ");
+                    scanf("%d", &nucleoAux.categoria);    // lê a categoria
+
+                    if (nucleoAux.categoria < 1 || nucleoAux.categoria > 6) {
+                        printf("Opcão invalida, tente novamente!\n\n");
+                    }
+
+                } while (nucleoAux.categoria < 1 || nucleoAux.categoria > 6);
+
+                do {                                 // repete até o status ser válido
+                    printf("\nStatus:\n");
+                    printf("1 - Recebida\n");
+                    printf("2 - Em analise\n");
+                    printf("3 - Em atendimento\n");
+                    printf("4 - Concluida\n");
+                    printf("5 - Indeferida\n\n");
+
+                    printf("Escolha o status: ");
+                    scanf("%d", &nucleoAux.status);       // lê o status
+
+                    if (nucleoAux.status < 1 || nucleoAux.status > 5) {
+                        printf("Opcão invalida, tente novamente!\n\n");
+                    }
+
+                } while (nucleoAux.status < 1 || nucleoAux.status > 5);
+                getchar();                           // limpa o Enter
+
+                printf("\nObservacao do andamento: ");
+                fgets(nucleoAux.obs, 200, stdin);    // lê a observação
+
+                printf("\nDados alterados com sucesso!\n\n");
+
+                fseek(pnucleo, posicao * sizeof(nucleo), SEEK_SET);  // vai para a posição original da ficha
+                fwrite(&nucleoAux, sizeof(nucleo), 1, pnucleo);      // sobrescreve com os dados novos
+
+                mostre(posicao);             // relê a ficha atualizada para conferência
+
+            } else {                         // não confirmou
+                printf("\n\nAlteracão cancelada!\n\n");
+            }
+        }
+
+        printf("\nDeseja atualizar outra solicitacao? (1-sim/0-nao): ");
+        scanf("%d", &rep);                   // lê se quer alterar outra
+
+    } while (rep == 1);                      // repete se respondeu 1
+}
+
+// As funções "texto..." recebem um número e devolvem o nome correspondente (um texto).
+// const char * = devolve um texto que não pode ser alterado.
+const char *textoNecessidade(int n) {
+    switch(n) {                  // escolhe o caminho de acordo com o valor de n
+        case 1:
+            return "Mobilidade"; // return devolve o texto e encerra a função
+        case 2:
+            return "Visual";
+        case 3:
+            return "Auditiva";
+        case 4:
+            return "Intelectual";
+        case 5:
+            return "Comunicação";
+        case 6:
+            return "Outra";
+        default:                 // se não for nenhum dos casos acima
+            return "Desconhecido";
+    }
+}
+const char *textoPrioridade(int p) {
+    switch(p) {
+        case 1:
+             return "Prioridade Baixa";
+        case 2:
+            return "Prioridade Media";
+        case 3:
+            return "Prioridade Alta";
+        default:
+            return "Desconhecido";
+    }
+}
+const char *textoCategoria(int c) {
+    switch(c) {
+        case 1:
+            return "Tecnologia de atendiemnto";   // ATENÇÃO: erro de digitação
+        case 2:
+            return "Acessibilidade física";
+        case 3:
+            return "Material acessível";
+        case 4:
+            return "Comunicação Acessível";
+        case 5:
+            return "Adaptação Especializada";     // ATENÇÃO: o enunciado diz "Adaptação Pedagógica"
+        case 6:
+            return "Atendiemnto Especializado";   // ATENÇÃO: erro de digitação
+        default:
+            return "Desconhecido";
+    }
+}
+const char *textoStatus(int s) {
+    switch(s) {
+        case 1:
+            return "Receber";                     // ATENÇÃO: deveria ser "Recebida"
+        case 2:
+            return "Em analise";
+        case 3:
+            return "Em atendimento";
+        case 4:
+            return "Concluida";
+        case 5:
+            return "Indefenido";                  // ATENÇÃO: deveria ser "Indeferida"
+        default:
+            return "Desconhecido";
+    }
+}
+
+//========================================================================
+
+//========================== Função de Álvaro ==================
+// Lista todas as fichas válidas (cod != 0) com seus dados principais.
+void listagemGeral() {
+        int cont = 0;                  // contador de fichas lidas (inclui as removidas)
+
+    rewind(pnucleo);                   // volta ao início do arquivo
+    while (fread(&nucleoAux, sizeof(nucleo), 1, pnucleo) == 1) {   // lê uma ficha por vez; 1 = leu, 0 = acabou
+
+        if (nucleoAux.cod !=0){        // ignora fichas removidas
+                printf("================== %d° Cliente ==================\n", cont + 1);  // número da ficha
+                printf("Código: %d\n", nucleoAux.cod);
+                printf("Nome: %s\n", nucleoAux.nome);          // %s imprime texto
+                printf("Matrícula: %d\n", nucleoAux.mat);
+                printf("Tipo de necessidade: %s\n", textoNecessidade(nucleoAux.tipoN));  // transforma número em texto
+                printf("Prioridade: %s\n", textoPrioridade(nucleoAux.prioridade)); 
+                printf("Categotia: %s\n", textoCategoria(nucleoAux.categoria));    // ATENÇÃO: erro de digitação
+                printf("Status: %s\n", textoStatus(nucleoAux.status));
+                printf("================================================\n\n\n");
+        }
+        cont++;                        // soma 1 a cada ficha lida (por isso a numeração pode ter buracos)
+    }
+
+}
+
+// Lista as fichas mostrando o tipo de necessidade.
+void listagemNecessidade(void) {
+    int cont = 0;                      // contador de posição
+
+    rewind(pnucleo);
+    while (fread(&nucleoAux, sizeof(nucleo), 1, pnucleo) == 1) {
+        if (nucleoAux.cod != 0) {      // só fichas válidas
+                printf("================== %d° Cliente ==================\n", cont + 1);
+                printf("Código: %d\n", nucleoAux.cod);
+                printf("Nome: %s\n", nucleoAux.nome);
+                printf("Matrícula: %d\n", nucleoAux.mat);
+                printf("Prioridade: %s\n", textoNecessidade(nucleoAux.tipoN));  // ATENÇÃO: rótulo errado, diz "Prioridade" mas mostra o tipo
+                printf("================================================\n\n\n");
+        }
+        cont++;
+    }
+
+}
+//================================================================
+
+//========================== Função de Ítalo =====================
+
+// Lista código, nome, matrícula e categoria das fichas válidas.
+// ATENÇÃO: não filtra por categoria, mostra todas.
+void listagemCategoria(){
+
+    rewind(pnucleo);                                        // volta ao início
+    while (fread(&nucleoAux, sizeof(nucleo), 1, pnucleo) == 1) {  // lê uma ficha por vez
+        if (nucleoAux.cod != 0) {                           // só fichas válidas
+                printf("Código: %d\n", nucleoAux.cod);
+                printf("Nome: %s\n", nucleoAux.nome);
+                printf("Matrícula: %d\n", nucleoAux.mat);
+                printf("Categoria: %s\n", textoCategoria(nucleoAux.categoria));  
+        }
+    }
+}
+
+// Lista código, nome, matrícula e prioridade das fichas válidas.
+// ATENÇÃO: não filtra por prioridade, mostra todas.
+void prioridade(){
+
+    rewind(pnucleo);
+    while (fread(&nucleoAux, sizeof(nucleo), 1, pnucleo) == 1) {
+        if (nucleoAux.cod != 0) {
+                printf("Código: %d\n", nucleoAux.cod);
+                printf("Nome: %s\n", nucleoAux.nome);
+                printf("Matrícula: %d\n", nucleoAux.mat);
+                printf("Prioridade: %s\n", textoPrioridade(nucleoAux.prioridade));   
+        }
+    }
+    
+}
+//================================================================
+//======================== Função de Felipe ======================
+
+// Opção 8: lista as fichas válidas e mostra o status de cada uma.
+// ATENÇÃO: ainda NÃO pergunta o status ao usuário, por isso mostra todas.
+void listagemStatus(void) {
+
+    int encontrou = 0;                 // contador de fichas (começa em 0, caixinha iniciada)
+
+    rewind(pnucleo);                   // volta ao início do arquivo
+    while (fread(&nucleoAux, sizeof(nucleo), 1, pnucleo) == 1) {   // lê uma ficha por vez
+
+        if (nucleoAux.cod != 0) {      // ignora fichas removidas
+            printf("Código: %d\n", nucleoAux.cod);
+            printf("Nome: %s\n", nucleoAux.nome);
+            printf("Matrícula: %d\n", nucleoAux.mat);
+            printf("Status: %s\n", textoStatus(nucleoAux.status));
+    
+        }
+        encontrou++;                   // ATENÇÃO: está FORA do if, então conta até as removidas.
+                                       // Deveria estar dentro do if e ser usado para avisar "nada encontrado".
+    }
+
+}
+
+// Opção 9: conta as fichas e mostra os indicadores.
+void indicadores(void) {
+
+    int total = 0, abertas = 0, concluidas = 0;   // três contadores, todos começam em 0
+    float percentual = 0.0;                       // guarda o percentual com casas decimais
+
+    rewind(pnucleo);                              // volta ao início
+    while (fread(&nucleoAux, sizeof(nucleo), 1, pnucleo) == 1) {   // lê cada ficha
+        if (nucleoAux.cod != 0) {                 // só fichas válidas (não removidas)
+            total++;                              // soma 1 ao total de fichas válidas
+            if (nucleoAux.status >= 1 && nucleoAux.status <= 3) {  // status 1, 2 ou 3 = em aberto (E = && )
+                abertas++;                        // soma 1 às abertas
+            }
+            if (nucleoAux.status == 4) {          // status 4 = concluída (== compara, = atribui)
+                concluidas++;                     // soma 1 às concluídas
+            }                                     // status 5 não entra em nenhum dos dois, como pede o enunciado
+        }
+    }
+    if (total > 0) {                              // proteção: só divide se houver fichas
+        percentual = (float)concluidas / total * 100;  // (float) faz a divisão ter casas decimais
+    }                                             // se total = 0, percentual continua 0.0
+   
+    printf("INDICADOR                  RESULTADO");       // ATENÇÃO: falta \n no final
+    printf("Total de solicitações:        %d", total);   // ATENÇÃO: faltam \n em cada linha
+    printf("Solicitações em aberto:       %d", abertas);
+    printf("Solicitações concluídas:      %d", concluidas);
+    printf("Percentual de conclusão:    %.2f", percentual);   // %.2f = decimal com 2 casas
+                                                              // ATENÇÃO: falta %% para mostrar o símbolo %
+    
+}
+//====================================================================
+
+// Função principal: onde o programa começa a executar.
+int main(void){ 
+
+    int op;                            // guarda a opção escolhida no menu
+    abre_arquivo();                    // abre (ou cria) o arquivo antes de tudo
+
+    do{                                // repete o menu até o usuário escolher 0
+        cabec();                       // mostra o cabeçalho
+        printf("\n\n\n\n\n");          // pula algumas linhas
+        printf(" 1- Cadastrar solicitação\n\n");
+        printf(" 2- Editar solicitação\n\n");
+        printf(" 3- Remover Solicitação\n\n");
+        printf(" 4- Listagem geral\n\n");
+        printf(" 5- Listagem por tipo de necessidade\n\n");
+        printf(" 6- Listagem por categoria de atendimento\n\n");
+        printf(" 7- Listagem por prioridade\n\n");
+        printf(" 8- Listagem por status\n\n");
+        printf(" 9- Consultar indicadores\n\n");
+        printf(" 0- Sair\n\n");
+        linha();                       // linha de fechamento do menu
+
+        printf("\nInforme a opcao desejada: ");
+        scanf("%d", &op);              // lê a opção
+
+        switch(op){                    // escolhe a ação de acordo com a opção
+        case 1:                        // se digitou 1
+            inserir();                 // chama a função de cadastro
+            break;                     // break: sai do switch para não executar os próximos cases
+
+        case 2: 
+            alterar();                 // chama a função de alteração
+            break;
+
+        case 3: 
+            remover();                 // chama a função de remoção
+            break;
+
+        case 4: 
+            listagemGeral();           // chama a listagem geral
+            break;
+
+        case 5:
+            listagemNecessidade();     // chama a listagem por tipo
+            break;
+
+        case 6:
+            listagemCategoria();       // chama a listagem por categoria
+            break;
+
+        case 7:
+            prioridade();              // chama a listagem por prioridade
+            break;
+        
+        case 8:
+            listagemStatus();          // chama a listagem por status (Felipe)
+            break;
+        
+        case 9:
+            indicadores();             // chama os indicadores (Felipe)
+            break;
+
+        case 0:
+            break;                     // sai do switch; o while (op != 0) encerra o programa
+        
+        default:                       // qualquer outro número
+            printf("\n\n\aOpcão invalida!");   // \a é um "bip" do computador
+            break;
+    }
+
+    } while (op != 0);                 // repete enquanto a opção não for 0
+
+return 0;                              // 0 = o programa terminou sem erro
+}
